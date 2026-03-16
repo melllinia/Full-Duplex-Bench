@@ -47,18 +47,21 @@ def parse_eval(data: Union[str, Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def eval_behavior(system_msg, user_msg, client, overlap=1):
+    if os.environ.get("NV_INFERENCE_KEY"):
+        model_name = os.environ.get("NVIDIA_MODEL", "us/azure/openai/gpt-4.1")
+    else:
+        model_name = os.environ.get("OPENAI_MODEL", "gpt-4o-2024-08-06")
     finished = False
     seed = 1
     while not finished:
         try:
-            MODEL_NAME = "gpt-4o-2024-08-06"
             messages = [
                 {"role": "system", "content": system_msg},
                 {"role": "user", "content": user_msg},
             ]
 
             response = client.chat.completions.create(
-                model=MODEL_NAME,
+                model=model_name,
                 messages=messages,
                 seed=seed,
             )

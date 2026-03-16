@@ -33,10 +33,20 @@ def eval_backchannel(data_dir):
             raise FileNotFoundError("Required file 'output.wav' not found.")
 
         wav, sr = torchaudio.load(out_wav_path)
+        # Silero VAD expects 1D audio; stereo is ch0=user, ch1=model — use model channel
+        if wav.dim() == 2 and wav.shape[0] == 2:
+            wav = wav[1]
+        elif wav.dim() == 2:
+            wav = wav.squeeze(0)
+        # Silero VAD only supports 8000 or 16000 Hz
+        if sr not in (8000, 16000):
+            wav = torchaudio.functional.resample(wav, orig_freq=sr, new_freq=16000)
+            sr = 16000
 
         segments = get_speech_timestamps(
             wav,
             vad_model,
+            sampling_rate=sr,
             return_seconds=True,  # Return speech timestamps in seconds (default is samples)
         )
 
