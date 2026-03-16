@@ -1,9 +1,25 @@
 import argparse
+import os
 from openai import OpenAI
 
-# For OpenAI API api key
-# organization = "YOUR_ORG_ID"
-api_key = "YOUR_API_KEY"
+
+def create_llm_client():
+    """Create OpenAI-compatible client.
+
+    Uses NVIDIA NIM when NV_INFERENCE_KEY is set (without OPENAI_API_KEY),
+    otherwise uses standard OpenAI.
+    """
+    nvidia_key = (os.environ.get("NV_INFERENCE_KEY") or "").strip()
+    openai_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    if nvidia_key and not openai_key:
+        base_url = os.environ.get("NVIDIA_BASE_URL", "https://inference-api.nvidia.com/v1")
+        os.environ.setdefault("EVAL_LLM_MODEL", os.environ.get("NVIDIA_MODEL", "us/azure/openai/gpt-4.1"))
+        return OpenAI(api_key=nvidia_key, base_url=base_url), "nvidia"
+    api_key = openai_key or nvidia_key
+    if not api_key:
+        raise ValueError("Set OPENAI_API_KEY or NV_INFERENCE_KEY environment variable.")
+    os.environ.setdefault("EVAL_LLM_MODEL", os.environ.get("OPENAI_MODEL", "gpt-4-turbo"))
+    return OpenAI(api_key=api_key), "openai"
 
 
 def main():
@@ -48,11 +64,9 @@ def main():
     elif args.task == "user_interruption":
         from eval_user_interruption import eval_user_interruption
 
-        client = OpenAI(
-            # organization=organization,
-            api_key=api_key,
-        )
-        client.models.list()
+        client, provider = create_llm_client()
+        if provider == "openai":
+            client.models.list()
         eval_user_interruption(args.root_dir, client)
 
     elif args.task == "general_before_after":
@@ -76,7 +90,6 @@ def main():
         output = eval_general_all_split(config, args.root_dir, aggregate=aggregate)
         print("General Evaluation Output:", output)
         if aggregate:
-            # save to log file
             dir_name = args.root_dir.split("/")[-1]
             log_path = f"{dir_name}_general.log"
             with open(log_path, "w", encoding="utf-8") as f:
@@ -88,10 +101,7 @@ def main():
     elif args.task == "behavior":
         from eval_behavior import eval_behavior_all
 
-        client = OpenAI(
-            # organization=organization,
-            api_key=api_key,
-        )
+        client, _ = create_llm_client()
         output = eval_behavior_all(
             args.root_dir, client, task=args.task, aggregate=True
         )

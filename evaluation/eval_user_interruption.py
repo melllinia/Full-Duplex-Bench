@@ -29,7 +29,7 @@ def parse_output(data):
 
 def eval_user_interruption(root_dir, client):
 
-    MODEL_NAME = "gpt-4-turbo"
+    MODEL_NAME = os.environ.get("EVAL_LLM_MODEL", "gpt-4-turbo")
     seed = 0
 
     system_msg = """
